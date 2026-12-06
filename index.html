@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#101a2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Pumpkin Invaders — GrandpaB Arcade</title>
+<style>
+  :root { color-scheme: dark; --cream:#fff0c4; --orange:#ffb642; --dark:#101a2e; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; width:100%; height:100%; overflow:hidden; overscroll-behavior:none; }
+  body { background:#080e19; display:flex; align-items:center; justify-content:center; color:var(--cream); font-family:ui-rounded, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  #game { position:relative; aspect-ratio:3 / 4; width:min(100vw, 75dvh); height:auto; max-height:100dvh; overflow:hidden; background:var(--dark); box-shadow:0 0 80px #0008; isolation:isolate; }
+  canvas { display:block; width:100%; height:100%; touch-action:none; cursor:crosshair; }
+  .top-actions { position:absolute; z-index:3; top:2.1%; right:3%; display:flex; gap:8px; }
+  .icon-btn { border:1px solid #ffe6a955; border-radius:50%; width:39px; height:39px; padding:0; background:#101d31df; color:#ffefc6; font-size:18px; display:grid; place-items:center; cursor:pointer; box-shadow:0 2px 8px #0003; }
+  .icon-btn:hover, .icon-btn:focus-visible { background:#435039; outline:2px solid #fac45d; outline-offset:1px; }
+  .hidden { display:none !important; }
+  .overlay { position:absolute; z-index:4; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:7.5% 7%; text-align:center; background:linear-gradient(180deg, #101a2ef7 0%, #122138ed 47%, #132518f5 100%); overflow-y:auto; }
+  .overlay::before { content:""; position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse at 50% 34%, #db7a2818, transparent 60%); }
+  .overlay > * { position:relative; }
+  .eyebrow { color:#d9dbac; font-weight:800; letter-spacing:0.25em; text-transform:uppercase; font-size:clamp(10px, 2.7vw, 14px); margin-bottom:10px; }
+  h1 { margin:0; font-weight:1000; line-height:0.97; letter-spacing:0.02em; font-size:clamp(35px, 9.6vw, 66px); color:#ffc352; text-transform:uppercase; text-shadow:0 4px 0 #9c4623, 0 8px 0 #57291d, 0 13px 20px #000b; }
+  .pumpkin-title { font-size:clamp(44px, 13vw, 84px); margin:13px 0 2px; filter:drop-shadow(0 4px 6px #0007); }
+  .tagline { color:#f8e9c5; font-weight:700; font-size:clamp(13px, 3.9vw, 21px); margin:17px 0 10px; }
+  .details { max-width:350px; margin:0 0 18px; font-size:clamp(11px, 2.8vw, 15px); line-height:1.5; color:#e0dac7; }
+  .mode-switch { display:grid; width:100%; max-width:340px; grid-template-columns:1fr 1fr; gap:8px; margin:0 0 16px; }
+  .mode { min-height:63px; padding:9px 7px; border:2px solid #b7b9a64d; border-radius:12px; background:#17283a; color:#ecedd6; cursor:pointer; font:inherit; }
+  .mode strong, .mode span { display:block; }
+  .mode strong { font-size:clamp(12px, 3.1vw, 16px); }
+  .mode span { margin-top:5px; font-size:clamp(10px, 2.4vw, 12px); opacity:.8; }
+  .mode.active { border-color:#ffbc51; background:#593e29; box-shadow:0 0 0 1px #ffbc512e inset; }
+  .primary { width:100%; max-width:340px; min-height:55px; padding:13px 18px; border:0; border-radius:12px; color:#263017; background:#ffbd54; font:900 clamp(16px, 4.4vw, 22px) ui-rounded, system-ui, sans-serif; box-shadow:0 5px 0 #a55e26; cursor:pointer; }
+  .primary:active { transform:translateY(3px); box-shadow:0 2px 0 #a55e26; }
+  .small-note { margin:17px 0 0; font-size:clamp(10px, 2.6vw, 13px); line-height:1.5; color:#b9c9bb; }
+  .secondary { margin-top:12px; border:1px solid #e3d69c66; border-radius:9px; color:#f3e5bf; background:#192a369c; padding:10px 20px; cursor:pointer; font:700 14px system-ui,sans-serif; }
+  .gameover h2 { font-size:clamp(28px, 7vw, 45px); color:#ffca6a; margin:10px 0; }
+  .summary-score { font-size:clamp(17px, 4vw, 25px); margin:8px 0 20px; }
+  .rotate { display:none; position:absolute; inset:0; z-index:8; background:#101a2ef5; text-align:center; align-items:center; justify-content:center; flex-direction:column; gap:12px; padding:20px; color:#ffe4ac; font-weight:700; }
+  .rotate .symbol { font-size:48px; }
+  @media (orientation: landscape) and (pointer: coarse) and (max-height: 700px) { .rotate { display:flex; } }
+  @media (max-height:700px) { .overlay { padding-top:3%; padding-bottom:3%; } .pumpkin-title { margin:5px 0; } .tagline { margin:9px 0; } .details { margin-bottom:8px; } .mode-switch { margin-bottom:10px; } .small-note { margin-top:9px; } }
+</style>
+</head>
+<body>
+<main id="game" aria-label="Pumpkin Invaders portrait arcade game">
+  <canvas id="screen" width="768" height="1024" aria-label="Arcade playfield with pumpkin invaders and a green tractor"></canvas>
+  <div class="top-actions hidden" id="topActions">
+    <button class="icon-btn" id="soundBtn" aria-label="Mute sound" title="Sound on">♫</button>
+    <button class="icon-btn" id="pauseBtn" aria-label="Pause game" title="Pause">Ⅱ</button>
+  </div>
+  <section class="overlay" id="startScreen" aria-label="Game menu">
+    <div class="eyebrow">GrandpaB Arcade presents</div>
+    <h1>Pumpkin<br>Invaders</h1>
+    <div class="pumpkin-title" aria-hidden="true">🎃</div>
+    <p class="tagline">Tiny tractor. Big pumpkin problem!</p>
+    <p class="details">Protect the patch! Drive your green tractor, launch glowing seeds, and catch a surprise from the Great Pumpkin.</p>
+    <div class="mode-switch" role="group" aria-label="Game difficulty">
+      <button id="littleMode" class="mode active" aria-pressed="true"><strong>Little Pumpkin</strong><span>Touch to fire • Tractor respawns</span></button>
+      <button id="arcadeMode" class="mode" aria-pressed="false"><strong>Arcade Classic</strong><span>Fire to shoot • 3 lives</span></button>
+    </div>
+    <button id="playBtn" class="primary">▶ PLAY</button>
+    <p class="small-note">Drag to drive • Tap or hold to fire<br>Mac: ← → or A/D to drive • Space to fire</p>
+  </section>
+  <section class="overlay gameover hidden" id="endScreen" aria-label="End of game">
+    <div class="eyebrow">GrandpaB Arcade</div>
+    <div class="pumpkin-title" aria-hidden="true">🍂</div>
+    <h2 id="endTitle">Patch protected!</h2>
+    <p class="summary-score" id="endScore">Score: 0</p>
+    <button id="retryBtn" class="primary">▶ PLAY AGAIN</button>
+    <button id="menuBtn" class="secondary">Change mode</button>
+  </section>
+  <section class="overlay gameover hidden" id="pauseScreen" aria-label="Paused game">
+    <div class="pumpkin-title" aria-hidden="true">🌙</div>
+    <h2>Taking a pumpkin break</h2>
+    <button id="resumeBtn" class="primary">▶ RESUME</button>
+    <button id="pauseMenuBtn" class="secondary">Main menu</button>
+  </section>
+  <div class="rotate" aria-live="polite"><div class="symbol">↻ 📱</div><div>Turn your iPad upright<br>to play Pumpkin Invaders.</div></div>
+</main>
+<script>
+(() => {
+  'use strict';
+  const W = 768, H = 1024, TAU = Math.PI * 2;
+  const canvas = document.querySelector('#screen');
+  const c = canvas.getContext('2d');
+  if (!c) return;
+  const $ = id => document.getElementById(id);
+  const startScreen=$('startScreen'), endScreen=$('endScreen'), pauseScreen=$('pauseScreen'), topActions=$('topActions');
+  const soundBtn=$('soundBtn'), pauseBtn=$('pauseBtn');
+  let mode='little', state='menu', soundOn=true, audio=null;
+  let score=0, best=0, lives=3, wave=1, gameTime=0, frameClock=0;
+  let tractor={x:W/2, target:W/2, y:835, flash:0, shield:0};
+  let invaders=[], playerShots=[], enemyShots=[], particles=[], bursts=[], hay=[];
+  let invaderDir=1, formationTimer=0, shotTimer=0, enemyTimer=0, bonusTimer=0, bonus=null, announce=null;
+  let nextWaveTimer=-1, shake=0, topPause=0, greatPumpkin=null, tractorCrash=null;
+  const held=new Set(), firePointers=new Set();
+  let movePointer=null, firingTap=false;
+  let mouseX=0;
+  const stars=Array.from({length:70}, (_,i)=>({x:(i*179+37)%W,y:74+(i*293)%670,r:((i*11)%3+1)*.7,tw:i*.71}));
+  const LEAVES=['#f7b947','#e87739','#cc5a35','#eddb78','#cfc15f'];
+  const tiny=()=>Math.random();
+  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+  function getBest(){ try { return Number(localStorage.getItem('grandpab-pumpkin-invaders-'+mode) || 0); }catch { return 0; } }
+  function storeBest(){ if(score>best){ best=score; try{ localStorage.setItem('grandpab-pumpkin-invaders-'+mode, String(best)); }catch{} } }
+  function setMode(m){ mode=m; $('littleMode').classList.toggle('active',mode==='little'); $('arcadeMode').classList.toggle('active',mode==='arcade'); $('littleMode').setAttribute('aria-pressed',String(mode==='little')); $('arcadeMode').setAttribute('aria-pressed',String(mode==='arcade')); }
+  $('littleMode').addEventListener('click',()=>setMode('little'));
+  $('arcadeMode').addEventListener('click',()=>setMode('arcade'));
+  function setupAudio(){ if(!audio){ try{audio=new (window.AudioContext || window.webkitAudioContext)();}catch{} } if(audio && audio.state==='suspended') audio.resume().catch(()=>{}); }
+  function tone(freq, dur=.08, kind='sine', volume=.055, bend=1){
+    if(!soundOn || !audio) return;
+    try { const now=audio.currentTime; const osc=audio.createOscillator(), gain=audio.createGain();
+      osc.type=kind; osc.frequency.setValueAtTime(freq,now); if(bend!==1) osc.frequency.exponentialRampToValueAtTime(Math.max(30,freq*bend),now+dur);
+      gain.gain.setValueAtTime(Math.max(.0001,volume),now); gain.gain.exponentialRampToValueAtTime(.0001,now+dur);
+      osc.connect(gain); gain.connect(audio.destination); osc.start(now); osc.stop(now+dur+.01);
+    }catch{} }
+  function sound(which){
+    if(!soundOn) return;
+    if(which==='shoot') tone(420,.055,'triangle',.028,1.6);
+    if(which==='pop'){tone(250,.09,'square',.032,1.6);tone(520,.075,'sine',.035,.8);}
+    if(which==='hit'){
+      tone(190,.34,'sawtooth',.085,.32);
+      tone(82,.42,'triangle',.07,.43);
+      setTimeout(()=>tone(120,.20,'square',.035,.58),85);
+    }
+    if(which==='bonus'){[560,700,880].forEach((n,i)=>setTimeout(()=>tone(n,.12,'sine',.055),i*85));}
+    if(which==='wave'){[392,494,587].forEach((n,i)=>setTimeout(()=>tone(n,.17,'triangle',.055),i*135));}
+    if(which==='over') [330,277,220].forEach((n,i)=>setTimeout(()=>tone(n,.20,'triangle',.04),i*170));
+  }
+  function hideOverlays(){startScreen.classList.add('hidden');endScreen.classList.add('hidden');pauseScreen.classList.add('hidden');}
+  function reset(){
+    score=0; best=getBest(); wave=1; lives=3; gameTime=0; frameClock=0; shake=0; nextWaveTimer=-1; topPause=0; tractorCrash=null;
+    tractor={x:W/2,target:W/2,y:835,flash:0,shield:1.5};
+    playerShots=[];enemyShots=[];particles=[];bursts=[];greatPumpkin=null;bonus=null;announce=null;held.clear();firePointers.clear();movePointer=null;
+    buildHay();makeWave();
+  }
+  function start(){setupAudio();reset();state='playing';hideOverlays();topActions.classList.remove('hidden');sound('wave');}
+  function menu(){state='menu';hideOverlays();startScreen.classList.remove('hidden');topActions.classList.add('hidden');held.clear();firePointers.clear();}
+  function pause(){if(state!=='playing')return;state='paused';pauseScreen.classList.remove('hidden');held.clear();firePointers.clear();}
+  function resume(){if(state!=='paused')return;state='playing';pauseScreen.classList.add('hidden');last=performance.now();}
+  function endGame(){if(state!=='playing')return;state='ended';storeBest();sound('over');hideOverlays();endScreen.classList.remove('hidden');topActions.classList.add('hidden');$('endTitle').textContent='The patch needs you!';$('endScore').textContent=`Score ${score.toLocaleString()} · Best ${best.toLocaleString()} · Wave ${wave}`;}
+  $('playBtn').addEventListener('click',start);
+  $('retryBtn').addEventListener('click',start);
+  $('menuBtn').addEventListener('click',menu);
+  $('pauseMenuBtn').addEventListener('click',menu);
+  $('resumeBtn').addEventListener('click',resume);
+  pauseBtn.addEventListener('click',()=>{if(state==='playing')pause();else if(state==='paused')resume();});
+  soundBtn.addEventListener('click',()=>{setupAudio();soundOn=!soundOn;soundBtn.textContent=soundOn?'♫':'♪̸';soundBtn.title=soundOn?'Sound on':'Sound off';soundBtn.setAttribute('aria-label',soundOn?'Mute sound':'Unmute sound');if(soundOn)tone(720,.15,'sine',.05);});
+  function buildHay(){hay=[142,304,464,626].map(x=>({x,y:765,hp:3}));}
+  function makeWave(){
+    invaders=[];playerShots=[];enemyShots=[];bonus=null;greatPumpkin=null; nextWaveTimer=-1;
+    const columns=8, rows=4;
+    for(let r=0;r<rows;r++) for(let col=0;col<columns;col++) invaders.push({x:114+col*76,y:198+r*72,r,look:(r+col)%4,wobble:tiny()*TAU,alive:true});
+    invaderDir=1; formationTimer=0; shotTimer=0; enemyTimer=2.5; bonusTimer=10;
+    announce={text:wave===1?'PROTECT THE PATCH!':`WAVE ${wave}`,sub:wave===1?'Here come the pumpkins!':'Here they come again!',ttl:2.2};
+    buildHay();
+  }
+  function addScore(points){score+=points;storeBest();}
+  function burst(x,y,color='#ffad40',count=14){
+    for(let i=0;i<count;i++){const a=tiny()*TAU,s=60+tiny()*200;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-40,life:.4+tiny()*.45,max:.85,r:2+tiny()*5,color,kind:tiny()<.5?'leaf':'spark'});}
+  }
+  function pop(x,y,r=48){bursts.push({x,y,r,ttl:.30,max:.30});}
+  function shoot(){
+    if(state!=='playing' || tractorCrash || shotTimer>0 || nextWaveTimer>=0) return;
+    playerShots.push({x:tractor.x+22,y:tractor.y-31,vy:-730,r:7}); shotTimer=mode==='little'?.30:.20; sound('shoot');
+    tractor.flash=.11;
+  }
+  function enemyShoot(){
+    if(!invaders.length)return;
+    const candidates=invaders.filter(v=>v.alive);
+    if(!candidates.length)return;
+    const v=candidates[Math.floor(tiny()*candidates.length)];
+    enemyShots.push({x:v.x,y:v.y+23,vy:145+wave*13,r:9,wobble:tiny()*6});
+  }
+  // A collision always produces an actual tractor breakup, including in the
+  // unlimited-lives mode. Its pieces spin away before the tractor reappears.
+  function crashTractor(restartWave=false){
+    if(tractorCrash || tractor.shield>0) return;
+    if(mode==='arcade') lives--;
+    const x=tractor.x, y=tractor.y;
+    const specs=[
+      ['chassis',-8,-11,-90,-195,-5.8],
+      ['hood',27,-23,178,-285,7.8],
+      ['cab',-20,-29,-145,-280,-6.7],
+      ['rearWheel',-25,21,-190,-210,-9.0],
+      ['frontWheel',28,23,188,-170,10.0],
+      ['exhaust',-33,-45,-58,-365,-12.0],
+      ['lamp',40,-21,240,-230,13.0]
+    ];
+    tractorCrash={time:0,duration:1.55,restartWave,
+      pieces:specs.map(([kind,dx,dy,vx,vy,spin])=>({kind,x:x+dx,y:y+dy,vx,vy,spin,angle:0}))};
+    playerShots=[];enemyShots=[];tractor.flash=0;announce=null;
+    shake=17;sound('hit');
+    burst(x,y,'#ffbf51',30);
+    burst(x,y,'#9fd577',19);
+    burst(x,y,'#e5e5c8',15);
+    pop(x,y,87);
+  }
+  function advanceTractorCrash(dt){
+    if(!tractorCrash) return;
+    const crash=tractorCrash;
+    crash.time+=dt;
+    for(const piece of crash.pieces){
+      piece.x+=piece.vx*dt;piece.y+=piece.vy*dt;
+      piece.vy+=460*dt;piece.angle+=piece.spin*dt;
+      if(piece.y>878){piece.y=878;piece.vy=-Math.abs(piece.vy)*.18;piece.vx*=.91;}
+    }
+    if(crash.time>=crash.duration){
+      const restart=crash.restartWave;
+      tractorCrash=null;
+      if(mode==='arcade' && lives<=0){endGame();return;}
+      tractor.target=tractor.x=W/2;
+      tractor.shield=2.4;shotTimer=.2;
+      if(restart){makeWave();announce={text:'PUMPKINS GOT THROUGH!',sub:'Try the wave again!',ttl:1.8};}
+    }
+  }
+  function updateEffects(dt){
+    for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=230*dt;p.life-=dt;if(p.life<=0)particles.splice(i,1);}
+    for(let i=bursts.length-1;i>=0;i--){bursts[i].ttl-=dt;if(bursts[i].ttl<=0)bursts.splice(i,1);}
+  }
+  function pumpkinHit(v){
+    if(!v.alive)return;
+    v.alive=false;
+    addScore([40,30,20,10][v.r]||10);
+    burst(v.x,v.y,LEAVES[v.r],12);pop(v.x,v.y);sound('pop');
+    if(!invaders.some(o=>o.alive)) {nextWaveTimer=1.95; announce={text:'PATCH PROTECTED!',sub:'Wonderful work!',ttl:1.8}; sound('wave');}
+  }
+  function impactHay(shot){
+    for(const h of hay){
+      if(h.hp>0 && Math.abs(shot.x-h.x)<36 && Math.abs(shot.y-h.y)<23){h.hp--;burst(shot.x,shot.y,'#e4c871',4);return true;}
+    }
+    return false;
+  }
+  function update(dt){
+    if(state!=='playing')return;
+    gameTime+=dt;frameClock+=dt;shotTimer=Math.max(0,shotTimer-dt);tractor.flash=Math.max(0,tractor.flash-dt);tractor.shield=Math.max(0,tractor.shield-dt);shake=Math.max(0,shake-dt*30);
+    if(tractorCrash){
+      advanceTractorCrash(dt);
+      updateEffects(dt);
+      return; // Give the breakup its own moment; freeze the invading pumpkins.
+    }
+    if(announce) {announce.ttl-=dt;if(announce.ttl<=0)announce=null;}
+    if(held.has('ArrowLeft') || held.has('KeyA'))tractor.target-=dt*510;
+    if(held.has('ArrowRight')||held.has('KeyD'))tractor.target+=dt*510;
+    tractor.target=clamp(tractor.target,54,W-70);
+    tractor.x+=clamp(tractor.target-tractor.x,-dt*760,dt*760);
+    // Both modes require an intentional fire input; Little Pumpkin never shoots unattended.
+    if((held.has('Space')||firePointers.size>0) && shotTimer<=0)shoot();
+    if(nextWaveTimer>=0){
+      nextWaveTimer-=dt;
+      if(greatPumpkin) greatPumpkin.ttl=Math.max(.05,nextWaveTimer);
+      if(nextWaveTimer<0){
+        if(greatPumpkin){greatPumpkin=null;wave++;makeWave();}
+        else if(wave%3===0){greatPumpkin={ttl:2.6};addScore(500);sound('bonus');announce={text:'THE GREAT PUMPKIN!',sub:'Harvest bonus +500',ttl:2.5};nextWaveTimer=2.6;}
+        else {wave++;makeWave();}
+      }
+    } else {
+      const remaining=invaders.reduce((n,v)=>n+Number(v.alive),0);
+      const speed=(mode==='little'?26:36) + wave*(mode==='little'?4:8) + (32-remaining)*(mode==='little'?1.2:2.1);
+      let left=Infinity,right=-Infinity,bottom=0;
+      for(const v of invaders)if(v.alive){v.x+=invaderDir*speed*dt;left=Math.min(left,v.x);right=Math.max(right,v.x);bottom=Math.max(bottom,v.y+25);}
+      if(left<48 || right>W-47){
+        const correction=left<48?48-left:(W-47-right);
+        invaderDir*=-1;
+        for(const v of invaders)if(v.alive){v.x+=correction;v.y+=mode==='little'?15:21;}
+      }
+      formationTimer+=dt;
+      enemyTimer-=dt;
+      if(enemyTimer<=0){enemyShoot();enemyTimer=Math.max(.75,(mode==='little'?3.8:2.7)-wave*.1)+tiny()*1.3;}
+      bonusTimer-=dt;
+      if(bonusTimer<=0 && !bonus && wave>1){bonus={x:-45,y:113,vx:115+wave*6};bonusTimer=14+tiny()*10;}
+      if(bonus){bonus.x+=bonus.vx*dt;if(bonus.x>W+50)bonus=null;}
+      if(bottom>743){
+        if(mode==='arcade'){tractor.shield=0;crashTractor(true);}
+        else{burst(tractor.x,745,'#ffc45f',32);announce={text:'PUMPKIN PARADE!',sub:'Another wave is coming!',ttl:2};nextWaveTimer=1.8;}
+      }
+    }
+    if(tractorCrash){updateEffects(dt);return;}
+    for(let i=playerShots.length-1;i>=0;i--){
+      const s=playerShots[i];s.y+=s.vy*dt;let gone=s.y<80;
+      // Arcade Classic: tractor shots erode hay-bale bunkers from below,
+      // just as enemy shots erode them from above. Little Pumpkin is unchanged:
+      // its friendly shots pass through its own bunkers without damage.
+      if(!gone && mode==='arcade' && impactHay(s)) gone=true;
+      if(!gone&&bonus&&Math.abs(s.x-bonus.x)<39&&Math.abs(s.y-bonus.y)<29){addScore(250);burst(bonus.x,bonus.y,'#ffe36f',31);pop(bonus.x,bonus.y,70);sound('bonus');bonus=null;gone=true;}
+      if(!gone) for(const v of invaders){if(v.alive&&Math.abs(s.x-v.x)<29&&Math.abs(s.y-v.y)<24){pumpkinHit(v);gone=true;break;}}
+      if(gone)playerShots.splice(i,1);
+    }
+    for(let i=enemyShots.length-1;i>=0;i--){
+      const s=enemyShots[i];s.y+=s.vy*dt;s.x+=Math.sin(gameTime*3+s.wobble)*dt*13;
+      let gone=s.y>885;
+      if(!gone&&impactHay(s))gone=true;
+      if(!gone&&tractor.shield<=0&&!tractorCrash&&Math.abs(s.x-tractor.x)<44&&Math.abs(s.y-tractor.y)<29){crashTractor();gone=true;}
+      if(tractorCrash)break; // crashTractor clears the projectile array.
+      if(gone)enemyShots.splice(i,1);
+    }
+    updateEffects(dt);
+  }
+  function rounded(x,y,w,h,r,fill,stroke){
+    r=Math.min(r,w/2,h/2);c.beginPath();c.roundRect(x,y,w,h,r);if(fill){c.fillStyle=fill;c.fill();}if(stroke){c.strokeStyle=stroke;c.stroke();}
+  }
+  function text(t,x,y,size=22,color='#ffe8b2',align='left',weight=800){c.fillStyle=color;c.font=`${weight} ${size}px ui-rounded,system-ui,sans-serif`;c.textAlign=align;c.textBaseline='middle';c.fillText(t,x,y);}
+  function paintPumpkin(x,y,size,kind=0,glow=false,ghost=false){
+    c.save();c.translate(x,y);c.scale(size/49,size/49);
+    if(glow){c.shadowColor='#ffd26b';c.shadowBlur=27;}
+    c.fillStyle=ghost?'#f5e5c3':(['#f79c3d','#f18436','#dc6637','#e0a55b'][kind%4]);
+    c.beginPath();c.ellipse(0,1,28,23,0,0,TAU);c.fill();
+    c.fillStyle=ghost?'#eee0b6':'#fbbb56';c.beginPath();c.ellipse(-10,2,10,21,0,0,TAU);c.fill();
+    c.fillStyle=ghost?'#fff4d5':'#d87732';c.beginPath();c.ellipse(11,2,10,21,0,0,TAU);c.fill();
+    c.shadowBlur=0;c.fillStyle='#4d8b46';c.beginPath();c.moveTo(-3,-18);c.lineTo(-6,-29);c.quadraticCurveTo(3,-33,7,-26);c.lineTo(3,-18);c.fill();
+    c.fillStyle='#3a3327';
+    if(kind%4===0){
+      c.beginPath();c.moveTo(-16,-5);c.lineTo(-6,-5);c.lineTo(-11,3);c.fill();c.beginPath();c.moveTo(7,-5);c.lineTo(17,-5);c.lineTo(12,3);c.fill();
+    } else if(kind%4===1){
+      c.beginPath();c.ellipse(-11,-2,3.8,5,0,0,TAU);c.ellipse(11,-2,3.8,5,0,0,TAU);c.fill();
+    } else if(kind%4===2){
+      rounded(-16,-4,9,6,2,'#3a3327');rounded(7,-4,9,6,2,'#3a3327');
+    } else {
+      c.beginPath();c.moveTo(-15,0);c.lineTo(-7,-7);c.lineTo(-4,2);c.fill();c.beginPath();c.moveTo(4,2);c.lineTo(8,-7);c.lineTo(16,0);c.fill();
+    }
+    c.beginPath();c.moveTo(-14,8);c.quadraticCurveTo(0,22,14,8);c.quadraticCurveTo(0,15,-14,8);c.fill();
+    c.restore();
+  }
+  function drawTractor(x,y,scale=1){
+    c.save();c.translate(x,y);c.scale(scale,scale);
+    if(tractor.shield>0&&state==='playing'){
+      c.globalAlpha=.45+.25*Math.sin(frameClock*15);c.strokeStyle='#e2ed7d';c.lineWidth=5;c.beginPath();c.ellipse(0,-4,57,46,0,0,TAU);c.stroke();c.globalAlpha=1;
+    }
+    c.fillStyle='#111927';c.beginPath();c.ellipse(0,25,53,8,0,0,TAU);c.fill();
+    rounded(-45,-15,87,30,6,'#2d9141','#16532c');
+    rounded(0,-20,47,21,4,'#52b34d');
+    rounded(5,-19,38,5,1,'#eac34d');
+    rounded(-30,-36,26,20,3,'#419a46');
+    c.fillStyle='#a7dae0';c.beginPath();c.moveTo(-25,-32);c.lineTo(-10,-32);c.lineTo(-9,-17);c.lineTo(-28,-17);c.fill();
+    rounded(-35,-40,38,5,2,'#e6c744');
+    rounded(30,-23,5,8,2,'#e3d776');
+    rounded(-34,-47,6,13,2,'#202d2d');
+    rounded(-42,-19,6,4,2,'#d6c240');
+    c.fillStyle='#21352d';c.fillRect(-10,-14,3,18);
+    c.fillStyle='#0e1519';c.beginPath();c.arc(-25,21,24,0,TAU);c.fill();c.beginPath();c.arc(28,23,16,0,TAU);c.fill();
+    c.fillStyle='#edc83e';c.beginPath();c.arc(-25,21,16,0,TAU);c.fill();c.beginPath();c.arc(28,23,10,0,TAU);c.fill();
+    c.fillStyle='#eae3ac';c.beginPath();c.arc(-25,21,5,0,TAU);c.fill();c.beginPath();c.arc(28,23,3,0,TAU);c.fill();
+    if(tractor.flash>0){c.fillStyle='#fff7a2';c.shadowColor='#f6d660';c.shadowBlur=18;c.beginPath();c.moveTo(20,-24);c.lineTo(25,-45);c.lineTo(30,-24);c.fill();}
+    c.restore();
+  }
+  function drawTractorCrash(){
+    if(!tractorCrash)return;
+    const hit=tractorCrash;
+    const progress=hit.time/hit.duration;
+    c.save();
+    // Shockwave, sparks, and a brief white-hot flash at the point of impact.
+    const x=tractor.x,y=tractor.y;
+    if(progress<.52){
+      const k=progress/.52;
+      c.globalAlpha=(1-k)*.82;
+      c.strokeStyle='#ffd469';c.lineWidth=10*(1-k)+2;
+      c.beginPath();c.arc(x,y,14+k*115,0,TAU);c.stroke();
+      c.strokeStyle='#ffeec4';c.lineWidth=3;
+      c.beginPath();c.arc(x,y,8+k*76,0,TAU);c.stroke();
+      c.globalAlpha=1;
+    }
+    for(const piece of hit.pieces){
+      c.save();c.translate(piece.x,piece.y);c.rotate(piece.angle);
+      switch(piece.kind){
+        case 'chassis':
+          rounded(-32,-11,65,24,5,'#2d9141','#184b2e');
+          rounded(-28,-7,56,5,2,'#e6c744');break;
+        case 'hood':
+          rounded(-20,-10,43,22,4,'#52b34d','#18522e');
+          rounded(-18,-8,38,5,1,'#eac34d');break;
+        case 'cab':
+          rounded(-17,-19,34,29,4,'#419a46','#1d592e');
+          rounded(-12,-15,20,16,2,'#a7dae0');break;
+        case 'rearWheel':
+        case 'frontWheel':{
+          const r=piece.kind==='rearWheel'?23:16;
+          c.fillStyle='#101719';c.beginPath();c.arc(0,0,r,0,TAU);c.fill();
+          c.strokeStyle='#2b3230';c.lineWidth=4;c.beginPath();c.arc(0,0,r-4,0,TAU);c.stroke();
+          c.fillStyle='#edc83e';c.beginPath();c.arc(0,0,r*.64,0,TAU);c.fill();
+          c.fillStyle='#f5e7a2';c.beginPath();c.arc(0,0,r*.20,0,TAU);c.fill();break;
+        }
+        case 'exhaust':rounded(-4,-13,8,27,2,'#253030');break;
+        case 'lamp':rounded(-8,-5,16,10,3,'#f7d65a');break;
+      }
+      c.restore();
+    }
+    if(progress<.72){
+      c.globalAlpha=Math.min(1,progress*8, (.72-progress)*4);
+      text('KABOOM!',clamp(x,118,W-118),y-145,31,'#ffde8a','center',1000);
+    }
+    c.restore();
+  }
+  function drawBackdrop(t){
+    const sky=c.createLinearGradient(0,0,0,900);sky.addColorStop(0,'#17223b');sky.addColorStop(.6,'#15243a');sky.addColorStop(1,'#29351f');c.fillStyle=sky;c.fillRect(0,0,W,H);
+    for(const s of stars){c.globalAlpha=.26+.34*Math.sin(t*.8+s.tw)**2;c.fillStyle='#ffefd2';c.beginPath();c.arc(s.x,s.y,s.r,0,TAU);c.fill();}c.globalAlpha=1;
+    // A harvest moon, deliberately subdued so the pumpkins remain readable.
+    c.save();c.shadowBlur=38;c.shadowColor='#ecd08d77';c.fillStyle='#caba87';c.beginPath();c.arc(643,146,57,0,TAU);c.fill();c.shadowBlur=0;
+    c.globalAlpha=.14;c.fillStyle='#766b49';c.beginPath();c.arc(628,135,12,0,TAU);c.arc(659,157,17,0,TAU);c.arc(640,112,8,0,TAU);c.fill();c.restore();
+    c.fillStyle='#162a2b';c.beginPath();c.moveTo(0,710);c.bezierCurveTo(130,655,245,740,383,682);c.bezierCurveTo(530,630,635,710,768,668);c.lineTo(W,900);c.lineTo(0,900);c.fill();
+    c.fillStyle='#24402d';c.beginPath();c.moveTo(0,773);c.quadraticCurveTo(210,704,386,778);c.quadraticCurveTo(590,697,768,764);c.lineTo(768,1024);c.lineTo(0,1024);c.fill();
+    c.fillStyle='#344329';c.fillRect(0,874,W,150);
+    c.strokeStyle='#8b764933';c.lineWidth=4;
+    for(let i=0;i<9;i++){c.beginPath();c.moveTo(W/2,867);c.lineTo(i*135-170,1024);c.stroke();}
+    for(let i=0;i<5;i++){const y=885+i*i*7;c.beginPath();c.moveTo(0,y);c.lineTo(W,y);c.stroke();}
+    // Small corn stalk silhouettes at the sides of the patch.
+    for(const dir of [-1,1]){
+      c.save();c.translate(dir<0?28:W-28,831);c.scale(dir,1);c.strokeStyle='#5c6d36';c.lineWidth=4;
+      for(let j=0;j<3;j++){const x=j*14;c.beginPath();c.moveTo(x,35);c.lineTo(x-3,-55-j*10);c.stroke();c.fillStyle='#6d7134';
+        c.beginPath();c.moveTo(x,-5);c.quadraticCurveTo(x+40,-30,x+20,10);c.quadraticCurveTo(x+8,9,x,-5);c.fill();}
+      c.restore();
+    }
+  }
+  function drawHay(h){
+    if(h.hp<=0)return;
+    const brightness=['','#9d763b','#bb9247','#d8ac5a'][h.hp];
+    rounded(h.x-33,h.y-17,66,30,8,brightness,'#edcf8a');
+    c.strokeStyle='#6b512d';c.lineWidth=3;c.beginPath();c.moveTo(h.x-8,h.y-17);c.lineTo(h.x-8,h.y+13);c.moveTo(h.x+15,h.y-17);c.lineTo(h.x+15,h.y+13);c.stroke();
+    c.strokeStyle='#eacc7b';c.lineWidth=2;for(let q=0;q<4;q++){c.beginPath();c.moveTo(h.x-27,h.y-10+q*6);c.lineTo(h.x+26,h.y-10+q*6);c.stroke();}
+    if(h.hp===1){c.fillStyle='#253c2a';c.beginPath();c.moveTo(h.x-20,h.y+13);c.lineTo(h.x-4,h.y-6);c.lineTo(h.x+12,h.y+13);c.fill();}
+  }
+  function drawGreatPumpkin(){
+    if(!greatPumpkin)return;
+    let p=1-Math.min(1,greatPumpkin.ttl/2.6);
+    let sc=1.8+Math.sin(p*Math.PI)*.8;
+    c.save();c.globalAlpha=Math.min(1,p*3,(1-p)*4);c.shadowColor='#fba44a';c.shadowBlur=90;paintPumpkin(W/2,365,78*sc,1,true);c.restore();
+  }
+  function drawHUD(){
+    c.fillStyle='#07111c99';c.fillRect(0,0,W,78);
+    text('SCORE',34,20,16,'#f5c781');text(String(score).padStart(5,'0'),34,52,27,'#fff3d0');
+    text('BEST',300,20,16,'#b8d3a0');text(String(best).padStart(5,'0'),300,52,27,'#fff3d0');
+    text('WAVE',560,20,16,'#f5c781');text(String(wave).padStart(2,'0'),563,52,27,'#fff3d0');
+    c.strokeStyle='#d8aa5c32';c.lineWidth=2;c.beginPath();c.moveTo(30,78);c.lineTo(W-30,78);c.stroke();
+    if(mode==='arcade') {text('PATCH LIVES',30,917,16,'#f6dfa8');for(let i=0;i<lives;i++)paintPumpkin(178+i*32,918,14,0);}
+    else {text('LITTLE PUMPKIN • TOUCH TO FIRE',30,917,17,'#e7e7a2');}
+    // The firing icon is visible but discreet; in Arcade mode it is also a touch target.
+    if(mode==='arcade'){
+      c.globalAlpha=firePointers.size>0?.9:.6;rounded(598,904,139,82,26,'#c9843755','#e8d79e88');
+      text('FIRE',667,944,24,'#ffebaf','center');c.globalAlpha=1;
+      text('DRAG TO DRIVE',35,972,17,'#d2d7bc');
+    } else {text('DRAG & HOLD TO FIRE',35,971,18,'#e7dfb3');}
+  }
+  function draw(){
+    c.save();c.clearRect(0,0,W,H);if(shake>0)c.translate((tiny()-.5)*shake,(tiny()-.5)*shake);
+    drawBackdrop(gameTime);
+    for(const h of hay)drawHay(h);
+    for(const v of invaders)if(v.alive)paintPumpkin(v.x,v.y+Math.sin(gameTime*3+v.wobble)*2,39,v.look);
+    if(bonus)paintPumpkin(bonus.x,bonus.y,48,0,true);
+    drawGreatPumpkin();
+    for(const s of playerShots){
+      c.save();c.shadowColor='#fff8a2';c.shadowBlur=16;c.strokeStyle='#ffe390';c.lineWidth=7;c.lineCap='round';c.beginPath();c.moveTo(s.x,s.y+9);c.lineTo(s.x,s.y-11);c.stroke();c.restore();
+    }
+    for(const s of enemyShots){c.fillStyle='#e2a85f';c.save();c.translate(s.x,s.y);c.rotate(.6);c.beginPath();c.ellipse(0,0,7,11,0,0,TAU);c.fill();c.restore();}
+    for(const p of particles){c.globalAlpha=clamp(p.life/p.max,0,1);c.fillStyle=p.color;c.save();c.translate(p.x,p.y);c.rotate(p.life*7);if(p.kind==='leaf'){c.beginPath();c.ellipse(0,0,p.r,p.r*.55,.5,0,TAU);c.fill();}else c.fillRect(-p.r/2,-p.r/2,p.r,p.r);c.restore();}c.globalAlpha=1;
+    for(const p of bursts){c.save();c.globalAlpha=p.ttl/p.max;c.strokeStyle='#ffe5a1';c.lineWidth=4;c.beginPath();c.arc(p.x,p.y,p.r*(1-p.ttl/p.max),0,TAU);c.stroke();c.restore();}
+    if(tractorCrash)drawTractorCrash();else drawTractor(tractor.x,tractor.y);
+    drawHUD();
+    if(announce&&state==='playing'){
+      const opacity=clamp(announce.ttl,.0,.95);c.globalAlpha=opacity;
+      rounded(95,508,578,100,18,'#101c2fcb','#e2ac6377');
+      text(announce.text,W/2,543,31,'#ffe09d','center',1000);
+      text(announce.sub,W/2,584,20,'#fff4d3','center');c.globalAlpha=1;
+    }
+    c.restore();
+  }
+  function inputPosition(event){let b=canvas.getBoundingClientRect();return{x:(event.clientX-b.left)*W/b.width,y:(event.clientY-b.top)*H/b.height};}
+  canvas.addEventListener('pointerdown',e=>{
+    if(state!=='playing')return;
+    e.preventDefault();setupAudio();
+    const {x,y}=inputPosition(e);try{canvas.setPointerCapture(e.pointerId);}catch{}
+    if(tractorCrash)return;
+    if(mode==='arcade'&&x>585&&y>885){firePointers.add(e.pointerId);shoot();return;}
+    if(movePointer===null){movePointer=e.pointerId;tractor.target=clamp(x,54,W-70);}
+    if(mode==='little'){
+      // A tap shoots once; holding (even while dragging) repeats at the gentle pace.
+      // Nothing fires until Callan actually touches the game or presses Space.
+      firePointers.add(e.pointerId);shoot();
+    } else if(y>95) shoot();
+  });
+  canvas.addEventListener('pointermove',e=>{if(state!=='playing'||tractorCrash||e.pointerId!==movePointer)return; e.preventDefault();tractor.target=clamp(inputPosition(e).x,54,W-70);});
+  function release(e){firePointers.delete(e.pointerId);if(e.pointerId===movePointer)movePointer=null;}
+  canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);canvas.addEventListener('lostpointercapture',release);
+  window.addEventListener('keydown',e=>{
+    if(['ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
+    if(e.code==='KeyP'||e.code==='Escape'){if(state==='playing')pause();else if(state==='paused')resume();return;}
+    if(e.code==='KeyM'&&state==='playing'){soundBtn.click();return;}
+    if(state==='playing'){held.add(e.code);if(e.code==='Space')shoot();}
+  });
+  window.addEventListener('keyup',e=>held.delete(e.code));
+  window.addEventListener('blur',()=>{held.clear();if(state==='playing')pause();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='playing')pause();});
+  document.addEventListener('contextmenu',e=>e.preventDefault());
+  let last=performance.now();
+  function tick(now){const dt=Math.min(.035,Math.max(0,(now-last)/1000));last=now;update(dt);draw();requestAnimationFrame(tick);}
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
